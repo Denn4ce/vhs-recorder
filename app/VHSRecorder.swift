@@ -91,6 +91,26 @@ struct LevelMeter: View {
     }
 }
 
+// MARK: - Tools
+
+/// A self-contained copy carries its own Python and ffmpeg; otherwise Homebrew's are used.
+func bundledTools() -> (python: String, path: String) {
+    #if arch(arm64)
+    let arch = "arm64"
+    #else
+    let arch = "x86_64"
+    #endif
+    let folder = (Bundle.main.resourcePath ?? "") + "/tools/" + arch
+    let own = folder + "/python/bin/python3"
+    if FileManager.default.isExecutableFile(atPath: own) {
+        return (own, folder + ":/usr/bin:/bin")
+    }
+    // Homebrew lives in /opt/homebrew on Apple Silicon and /usr/local on Intel.
+    let brew = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
+        .first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/usr/bin/python3"
+    return (brew, "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin")
+}
+
 // MARK: - Capture
 
 final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate,
@@ -352,14 +372,12 @@ final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDe
 
     private func run(_ arguments: [String], then: @escaping (Bool) -> Void) {
         let process = Process(), pipe = Pipe()
-        // Homebrew lives in /opt/homebrew on Apple Silicon and /usr/local on Intel.
-        let python = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
-            .first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/usr/bin/python3"
-        process.executableURL = URL(fileURLWithPath: python)
+        let tools = bundledTools()
+        process.executableURL = URL(fileURLWithPath: tools.python)
         process.arguments = ["-u"] + arguments
         process.currentDirectoryURL = Bundle.main.resourceURL
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        environment["PATH"] = tools.path
         environment["PYTHONDONTWRITEBYTECODE"] = "1"
         process.environment = environment
         process.standardOutput = pipe

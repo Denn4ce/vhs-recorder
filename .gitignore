@@ -7,3 +7,4 @@ __pycache__/
 record.py
 test_record.py
 Record VHS.command
+vendor/

@@ -1,21 +1,51 @@
-# VHS Recorder
+<p align="center"><img src="docs/icon.png" width="128" alt="VHS Recorder icon"></p>
 
-A Mac app that records VHS and Video8 tapes from a USB capture card and splits them into one clip
-per camcorder recording, filed as `VHS captures/year/Month/day/`, using the date stamp in the picture.
+<h1 align="center">VHS Recorder</h1>
 
-- Live preview with an input level meter, separate recording and listening volume
-- Stops by itself after 2 minutes of blue or black screen
-- One loudness adjustment per tape
-- Optional move to an external drive, with every copy verified
-- Split existing videos by dropping them on the window
+<p align="center"><b>A free helper tool for rescuing family videos from VHS and Video8 tapes on a Mac.</b></p>
 
-## Requirements
+<h2 align="center"><a href="https://github.com/Denn4ce/vhs-recorder/releases/latest/download/VHS.Recorder.zip">⬇️&nbsp; Download VHS Recorder (free)</a></h2>
 
-macOS 14 or later, Homebrew, Apple's Command Line Tools (`xcode-select --install`) and a USB capture
-card. The app looks for a card called "USB Video"; choose any other one in Settings.
-Homebrew installs ffmpeg and Python for you.
+## What it does
 
-## Install
+- Records your tape while you watch the picture and sound level.
+- Stops by itself when the tape ends.
+- Cuts the recording into separate videos, one for each time the camera recorded.
+- Files them by year, month and day, using the date shown in the picture.
+- Makes quiet tapes louder, and can move everything to an external drive.
+
+## What you need
+
+- A Mac with macOS 14 or newer
+- A VCR or camcorder
+- A USB video capture card (the small stick with the red, white and yellow plugs)
+
+You do **not** need a GitHub account, and nothing else has to be installed.
+
+## Getting started
+
+1. Click **Download VHS Recorder** above.
+2. Open your Downloads folder and double-click `VHS.Recorder.zip`.
+3. Drag **VHS Recorder** into your **Applications** folder and open it.
+4. The first time, your Mac will say it cannot check the app. Close that message, open
+   **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+5. Allow the camera and microphone when asked. (That is your capture card, not your webcam.)
+6. Plug in the capture card, press **Record**, then press play on the tape.
+
+If the card is not found, pick it under **Settings → Video device** and **Sound device**.
+
+## Good to know
+
+- One hour of tape takes about 4 GB, and the separate videos about as much again.
+- The date must be visible in the picture, written as day, month, year with the time below it,
+  in the lower right corner. Videos without it are still saved, in a folder called `undated`.
+- The app is not notarised by Apple, which is why step 4 is needed.
+- Tested on Apple Silicon Macs. On Intel Macs, reading the date is untested.
+
+<details>
+<summary>For developers</summary>
+
+Build with Homebrew instead (installs ffmpeg and Python):
 
 ```bash
 brew tap denn4ce/vhs-recorder https://github.com/Denn4ce/vhs-recorder.git
@@ -23,15 +53,8 @@ brew install denn4ce/vhs-recorder/vhs-recorder
 vhs-recorder-install
 ```
 
-macOS asks for Camera and Microphone access on first launch.
+Run the tests with `python3 -m unittest -q`, build with `sh app/build.sh`, and make the
+downloadable app with `sh app/standalone.sh` (needs `vendor/`, see the script).
+Bundled software is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Update with `brew update && brew upgrade vhs-recorder && vhs-recorder-install`.
-
-## Development
-
-```bash
-python3 -m unittest -q
-sh app/build.sh
-```
-
-Stamps are read as day, month, year plus a 24-hour time in the lower right corner.
+</details>
