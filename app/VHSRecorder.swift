@@ -35,11 +35,68 @@ struct TapeWatch {
     }
 }
 
+// MARK: - Level meter
+
+/// Input level per channel in dBFS. Its own object, so ten updates a second redraw only the meter.
+final class Meter: ObservableObject {
+    static let floor: Float = -60
+    @Published var levels: [Float] = []
+    @Published var peaks: [Float] = []
+
+    /// Position on the bar: 0 at the floor or below, 1 at full scale.
+    static func fraction(_ decibels: Float) -> Double {
+        Double(max(0, min(1, (decibels - floor) / -floor)))
+    }
+}
+
+struct LevelMeter: View {
+    @ObservedObject var meter: Meter
+
+    private var loudest: Float { meter.peaks.max() ?? -160 }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Input level")
+            VStack(spacing: 3) {
+                ForEach(0..<max(1, meter.levels.count), id: \.self) { channel in bar(channel) }
+            }
+            Text(loudest >= -1 ? "Clipping" : loudest <= Meter.floor ? "Silent" : String(format: "%.0f dB", loudest))
+                .monospacedDigit()
+                .foregroundStyle(loudest >= -1 ? Color.red : Color.primary)
+                .frame(width: 62, alignment: .trailing)
+        }
+        .help("Loudness coming in from the capture card, before any volume setting. Peaks between -12 and -3 dB are ideal.")
+    }
+
+    private func bar(_ channel: Int) -> some View {
+        GeometryReader { area in
+            let width = area.size.width
+            let level = channel < meter.levels.count ? Meter.fraction(meter.levels[channel]) : 0
+            let peak = channel < meter.peaks.count ? Meter.fraction(meter.peaks[channel]) : 0
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.gray.opacity(0.25))
+                // Green up to -12 dB, yellow to -3 dB, red above.
+                LinearGradient(stops: [
+                    .init(color: .green, location: 0), .init(color: .green, location: 0.8),
+                    .init(color: .yellow, location: 0.8), .init(color: .yellow, location: 0.95),
+                    .init(color: .red, location: 0.95),
+                ], startPoint: .leading, endPoint: .trailing)
+                    .mask(alignment: .leading) { Capsule().frame(width: width * level) }
+                if peak > 0 {
+                    Rectangle().fill(Color.primary).frame(width: 2).offset(x: (width - 2) * peak)
+                }
+            }
+        }
+        .frame(height: 6)
+    }
+}
+
 // MARK: - Capture
 
 final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate,
                       AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
+    let meter = Meter()
     private let movie = AVCaptureMovieFileOutput()
     private let frames = AVCaptureVideoDataOutput()
     private let monitor = AVCaptureAudioPreviewOutput()
@@ -81,6 +138,8 @@ final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDe
             }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        let levels = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.readLevels() }
+        RunLoop.main.add(levels, forMode: .common)  // keeps moving while a slider is dragged
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshDevices()
@@ -129,6 +188,12 @@ final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDe
             if !self.session.isRunning { self.session.startRunning() }
         }
         if video == nil { message = "No capture card found. Plug it in, or choose a device in Settings." }
+    }
+
+    private func readLevels() {
+        let channels = movie.connection(with: .audio)?.audioChannels ?? []
+        meter.levels = channels.map(\.averagePowerLevel)
+        meter.peaks = channels.map(\.peakHoldLevel)
     }
 
     private func tick() {
@@ -382,6 +447,7 @@ struct MainView: View {
                 Spacer()
                 Text(String(format: "%.0f GB free", recorder.freeGB)).foregroundStyle(.secondary)
             }
+            LevelMeter(meter: recorder.meter)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
                 GridRow {
                     Text("Recording volume")
@@ -425,7 +491,7 @@ struct MainView: View {
             }
         }
         .padding()
-        .frame(minWidth: 640, minHeight: 600)
+        .frame(minWidth: 640, minHeight: 640)
         .onAppear { recorder.start() }
         .dropDestination(for: URL.self) { urls, _ in
             guard idle, let url = urls.first else { return false }
@@ -552,6 +618,7 @@ enum Main {
             precondition((0..<10).allSatisfy { _ in !waiting.see(blank: true) }, "waits for play")
             var ending = TapeWatch(limit: 3)
             precondition([false, true, true, true].map { ending.see(blank: $0) } == [false, false, false, true])
+            precondition([-160, -60, -30, 0, 3].map { Meter.fraction($0) } == [0, 0, 0.5, 1, 1], "meter scale")
             print("self-test passed")
             return
         }

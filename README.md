@@ -3,7 +3,7 @@
 A Mac app that records VHS and Video8 tapes from a USB capture card and splits them into one clip
 per camcorder recording, filed as `VHS captures/year/Month/day/`, using the date stamp in the picture.
 
-- Live preview, separate recording and listening volume
+- Live preview with an input level meter, separate recording and listening volume
 - Stops by itself after 2 minutes of blue or black screen
 - One loudness adjustment per tape
 - Optional move to an external drive, with every copy verified
