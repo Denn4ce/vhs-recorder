@@ -1,0 +1,9 @@
+app/build/
+ocr
+__pycache__/
+*.pyc
+.DS_Store
+# superseded by the app
+record.py
+test_record.py
+Record VHS.command
