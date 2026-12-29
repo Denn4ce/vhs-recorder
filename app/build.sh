@@ -4,9 +4,9 @@ set -e
 cd "$(dirname "$0")"
 app="build/VHS Recorder.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-swiftc -O -parse-as-library -swift-version 5 VHSRecorder.swift -o "$app/Contents/MacOS/VHSRecorder"
+swiftc -O -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos12.0" VHSRecorder.swift -o "$app/Contents/MacOS/VHSRecorder"
 cp ../split.py ../move.py ../gain.py ../ocr.swift "$app/Contents/Resources/"
-swiftc -O ../ocr.swift -o "$app/Contents/Resources/ocr"
+swiftc -O -target "$(uname -m)-apple-macos12.0" ../ocr.swift -o "$app/Contents/Resources/ocr"
 # Icon
 iconset="build/AppIcon.iconset"
 mkdir -p "$iconset"
@@ -25,8 +25,8 @@ cat > "$app/Contents/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>VHSRecorder</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.2</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>CFBundleShortVersionString</key><string>1.3</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSCameraUsageDescription</key><string>To show and record the picture from your capture card.</string>
 <key>NSMicrophoneUsageDescription</key><string>To record the sound from your capture card.</string>
 </dict></plist>

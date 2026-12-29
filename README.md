@@ -16,7 +16,7 @@
 
 ## What you need
 
-- A Mac with macOS 14 or newer
+- A Mac with macOS 12.7 (Monterey) or newer, Apple Silicon or Intel
 - A VCR or camcorder
 - A USB video capture card (the small stick with the red, white and yellow plugs)
 
@@ -29,6 +29,7 @@ You do **not** need a GitHub account, and nothing else has to be installed.
 3. Drag **VHS Recorder** into your **Applications** folder and open it.
 4. The first time, your Mac will say it cannot check the app. Close that message, open
    **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+   On macOS 12 it is **System Preferences → Security & Privacy → General → Open Anyway**.
 5. Allow the camera and microphone when asked. (That is your capture card, not your webcam.)
 6. Plug in the capture card, press **Record**, then press play on the tape.
 
@@ -40,7 +41,8 @@ If the card is not found, pick it under **Settings → Video device** and **Soun
 - The date must be visible in the picture, written as day, month, year with the time below it,
   in the lower right corner. Videos without it are still saved, in a folder called `undated`.
 - The app is not notarised by Apple, which is why step 4 is needed.
-- Tested on Apple Silicon Macs. On Intel Macs, reading the date is untested.
+- Tested on a recent Apple Silicon Mac. Older macOS versions and Intel Macs are not yet tested
+  on real hardware.
 
 <details>
 <summary>For developers</summary>

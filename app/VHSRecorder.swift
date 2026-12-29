@@ -56,7 +56,7 @@ struct LevelMeter: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Input level")
+            Text("Input level").frame(width: 120, alignment: .leading)
             VStack(spacing: 3) {
                 ForEach(0..<max(1, meter.levels.count), id: \.self) { channel in bar(channel) }
             }
@@ -160,7 +160,7 @@ final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDe
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         let levels = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.readLevels() }
         RunLoop.main.add(levels, forMode: .common)  // keeps moving while a slider is dragged
-        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+        for name in [NSNotification.Name.AVCaptureDeviceWasConnected, .AVCaptureDeviceWasDisconnected] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshDevices()
                 if self?.isRecording == false { self?.configure() }
@@ -169,10 +169,9 @@ final class Recorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDe
     }
 
     func refreshDevices() {
-        videoDevices = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.external, .builtInWideAngleCamera], mediaType: .video, position: .unspecified).devices
-        audioDevices = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.external, .microphone], mediaType: .audio, position: .unspecified).devices
+        // The older listing call: it works from macOS 12 up and includes USB capture cards.
+        videoDevices = AVCaptureDevice.devices(for: .video)
+        audioDevices = AVCaptureDevice.devices(for: .audio)
     }
 
     /// The saved choice, else the capture card. Never silently the Mac's own camera or microphone.
@@ -421,6 +420,26 @@ struct Preview: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {}
 }
 
+struct SettingsButton: View {
+    var body: some View {
+        if #available(macOS 14, *) {
+            SettingsLink { Text("Settings…") }
+        } else {
+            Button("Settings…") {
+                let name = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 13
+                    ? "showSettingsWindow:" : "showPreferencesWindow:"
+                NSApp.sendAction(Selector((name)), to: nil, from: nil)
+            }
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func groupedForm() -> some View {
+        if #available(macOS 13, *) { formStyle(.grouped) } else { padding(20) }
+    }
+}
+
 func chooseFolder() -> String? {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
@@ -466,16 +485,16 @@ struct MainView: View {
                 Text(String(format: "%.0f GB free", recorder.freeGB)).foregroundStyle(.secondary)
             }
             LevelMeter(meter: recorder.meter)
-            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-                GridRow {
-                    Text("Recording volume")
+            VStack(spacing: 6) {
+                HStack(spacing: 10) {
+                    Text("Recording volume").frame(width: 120, alignment: .leading)
                     Slider(value: $recordGain, in: -12...12, step: 1)
                     Text(recordGain == 0 ? "0 dB" : String(format: "%+.0f dB", recordGain))
                         .monospacedDigit().frame(width: 52, alignment: .trailing)
                 }
                 .help("Added to the saved files after recording. You will not hear it in the preview.")
-                GridRow {
-                    Text("Listening volume")
+                HStack(spacing: 10) {
+                    Text("Listening volume").frame(width: 120, alignment: .leading)
                     Slider(value: $listen, in: 0...1).disabled(!listening)
                     Button { listening.toggle() } label: {
                         Image(systemName: listening ? "speaker.wave.2.fill" : "speaker.slash.fill")
@@ -484,8 +503,8 @@ struct MainView: View {
                     .help("Mute the preview. The recording keeps its sound.")
                 }
             }
-            .onChange(of: listen) { recorder.applyListening() }
-            .onChange(of: listening) { recorder.applyListening() }
+            .onChange(of: listen) { _ in recorder.applyListening() }
+            .onChange(of: listening) { _ in recorder.applyListening() }
             Text(recorder.message).frame(maxWidth: .infinity, alignment: .leading)
             if let last = recorder.log.last {
                 Text(last).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -505,15 +524,17 @@ struct MainView: View {
                     try? FileManager.default.createDirectory(atPath: library, withIntermediateDirectories: true)
                     NSWorkspace.shared.open(URL(fileURLWithPath: library))
                 }
-                SettingsLink { Text("Settings…") }
+                SettingsButton()
             }
         }
         .padding()
         .frame(minWidth: 640, minHeight: 640)
         .onAppear { recorder.start() }
-        .dropDestination(for: URL.self) { urls, _ in
-            guard idle, let url = urls.first else { return false }
-            split(url)
+        .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
+            guard idle, let provider = providers.first else { return false }
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                if let url { DispatchQueue.main.async { split(url) } }
+            }
             return true
         }
     }
@@ -570,15 +591,17 @@ struct SettingsView: View {
                 devicePicker("Sound device", selection: $audio, devices: recorder.audioDevices)
             }
         }
-        .formStyle(.grouped)
+        .groupedForm()
         .frame(width: 520, height: 600)
-        .onChange(of: video) { recorder.configure() }
-        .onChange(of: audio) { recorder.configure() }
+        .onChange(of: video) { _ in recorder.configure() }
+        .onChange(of: audio) { _ in recorder.configure() }
         .disabled(recorder.isRecording || recorder.isBusy)
     }
 
     private func folderRow(_ title: String, path: Binding<String>) -> some View {
-        LabeledContent(title) {
+        HStack {
+            Text(title)
+            Spacer()
             Text(path.wrappedValue.isEmpty ? "Not chosen" : path.wrappedValue)
                 .lineLimit(1).truncationMode(.middle)
             Button("Choose…") { if let chosen = chooseFolder() { path.wrappedValue = chosen } }
@@ -623,7 +646,8 @@ struct VHSRecorderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("VHS Recorder", id: "main") { MainView(recorder: delegate.recorder) }
+        WindowGroup("VHS Recorder") { MainView(recorder: delegate.recorder) }
+            .commands { CommandGroup(replacing: .newItem) {} }  // one window only
         Settings { SettingsView(recorder: delegate.recorder) }
     }
 }

@@ -1,7 +1,7 @@
 class VhsRecorder < Formula
   desc "Record VHS and Video8 tapes on a Mac and split them into dated clips"
   homepage "https://github.com/Denn4ce/vhs-recorder"
-  url "https://github.com/Denn4ce/vhs-recorder.git", tag: "v1.2.0"
+  url "https://github.com/Denn4ce/vhs-recorder.git", tag: "v1.3.0"
   head "https://github.com/Denn4ce/vhs-recorder.git", branch: "release"
 
   depends_on "ffmpeg"

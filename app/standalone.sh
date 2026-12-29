@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds a self-contained "VHS Recorder.app" for Apple Silicon and Intel, macOS 14 or later,
+# Builds a self-contained "VHS Recorder.app" for Apple Silicon and Intel, macOS 12 or later,
 # and zips it for sharing. Needs ../vendor/<arch>/{python/,ffmpeg}.
 set -e
 cd "$(dirname "$0")"
@@ -11,8 +11,8 @@ mkdir -p build/standalone
 ditto "$src" "$app"
 res="$app/Contents/Resources"
 for arch in arm64 x86_64; do
-    swiftc -O -parse-as-library -swift-version 5 -target $arch-apple-macos14.0 VHSRecorder.swift -o build/app-$arch
-    swiftc -O -target $arch-apple-macos14.0 ../ocr.swift -o build/ocr-$arch
+    swiftc -O -parse-as-library -swift-version 5 -target $arch-apple-macos12.0 VHSRecorder.swift -o build/app-$arch
+    swiftc -O -target $arch-apple-macos12.0 ../ocr.swift -o build/ocr-$arch
     mkdir -p "$res/tools/$arch"
     ditto "../vendor/$arch/python" "$res/tools/$arch/python"
     cp "../vendor/$arch/ffmpeg" "$res/tools/$arch/ffmpeg"
